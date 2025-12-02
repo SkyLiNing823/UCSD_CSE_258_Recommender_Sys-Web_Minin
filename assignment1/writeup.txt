@@ -1,0 +1,40 @@
+### Rating Prediction
+
+For the rating prediction task, I implemented a bias-only model with global, user, and item biases. I chose this approach because in my local experiments it performed better on the leaderboard than a more complex model with full latent factors, likely due to the sparsity of the data.
+
+I first computed the global average rating from the full training set. Then I initialized all user and item biases to 0 and iteratively updated:
+
+the global bias α, user biases β_u, and item biases β_i
+
+using the standard regularized least-squares update equations. I ran this coordinate-descent style update for N = 100 iterations with λ = 5, which I found by local validation to give the best RMSE among the settings I tried.
+
+At prediction time, I use r̂(u, i) = α + β_u + β_i and clip the predictions to the range [1, 5].
+
+-------------------------------------------
+
+### Read Prediction
+
+For the read prediction task, I implemented a personalized Jaccard-based model similar to the hybrid model from Homework 3.
+
+The model predicts a “1” (read) for a user–item pair if either of the following holds:
+
+1. Popularity condition: the item has been read more than a fixed threshold number of times
+len(ratingsPerItem[b]) > 35.
+
+2. Similarity condition: among all items previously read by the user, at least one has a Jaccard similarity above a threshold with the query item.
+
+I compute Jaccard similarity between two items as the overlap of their reader sets and predict 1 if the maximum similarity over the user’s history exceeds 0.013. If a user has no history and the item is not popular, the model predicts 0 (not read), which handles the cold-start case.
+
+I built ratingsPerUser and ratingsPerItem from the full interaction data. Compared to the version from homework 3, I tuned the popularity threshold by local experiments and found that 35 performed better than the default value of 40. For the similarity threshold,I kept it at 0.013.
+
+-------------------------------------------
+
+### Category Prediction
+
+For the category prediction task, I tried a logistic regression classifier with TF–IDF features instead of the Homework 3 baseline.
+
+I first read all labeled reviews from train_Category.json.gz and split them into a 90% training and 10% validation set.
+
+Then, I extracted text features with TfidfVectorizer, using max_features = 50000 and different ngram_range settings: (1, 1) (unigrams) and (1, 2) (unigrams + bigrams). Also, I trained LogisticRegression models with C = {0.1, 1, 10}, solver = 'liblinear', and max_iter = 1000.
+
+After evaluating each combination on the validation set and selected the one with the highest accuracy (recorded as best_C and best_ngram), I retrained a final model on 100% of the training data using these best hyperparameters. If a review ID from pairs_Category.csv does not appear in the test JSON file, I fall back to predicting the most frequent genreID in the training data.
